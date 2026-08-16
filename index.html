@@ -641,23 +641,37 @@ input[type=range]:focus-visible{outline:2px solid var(--hot);outline-offset:3px;
     var z0 = p.thickness - EPS;
     var solids = [perforatedPlate(p, g.lidW, g.lidL, off, off, g.rows, g.cols)];
 
-    // Closed ends (the corners belong to the side walls)
-    solids.push(box(lw - EPS, 0, z0, g.lidW - 2 * lw + 2 * EPS, lw, wallH));
-    solids.push(box(lw - EPS, g.lidL - lw, z0, g.lidW - 2 * lw + 2 * EPS, lw, wallH));
+    // The grip notch always goes on the pair of walls spanning the larger
+    // of the two lid dimensions, whichever that is for the current layout.
+    var notchOnWidth = g.lidW >= g.lidL;
+    var notchSpan = notchOnWidth ? g.lidW : g.lidL;
 
     // Open sides: a low rail the whole way, full-height posts at the corners
-    var corner = g.lidL * (1 - p.lidNotch) / 2;
+    var corner = notchSpan * (1 - p.lidNotch) / 2;
     var rail = Math.max(p.thickness, wallH / 2);
     var loop;
-    if (rail >= wallH - 0.1 || corner >= g.lidL / 2 - 0.1) {
-      loop = rectLoop(0, 0, g.lidL, wallH);          // no notch: a plain full-height wall
+    if (rail >= wallH - 0.1 || corner >= notchSpan / 2 - 0.1) {
+      loop = rectLoop(0, 0, notchSpan, wallH);          // no notch: a plain full-height wall
     } else if (corner > r + 0.2) {
-      loop = notchedSideLoop(g.lidL, wallH, rail, corner, r);
+      loop = notchedSideLoop(notchSpan, wallH, rail, corner, r);
     } else {
-      loop = rectLoop(0, 0, g.lidL, rail);           // notch runs the whole side
+      loop = rectLoop(0, 0, notchSpan, rail);           // notch runs the whole side
     }
-    solids.push(slabY(0, 0, fromLoops([loop]), lw, z0));
-    solids.push(slabY(g.lidW - lw, 0, fromLoops([loop]), lw, z0));
+
+    if (notchOnWidth) {
+      // Notched walls run along X (front/back); closed ends are left/right
+      // (the corners belong to the notched walls' full-height posts).
+      solids.push(box(0, lw - EPS, z0, lw, g.lidL - 2 * lw + 2 * EPS, wallH));
+      solids.push(box(g.lidW - lw, lw - EPS, z0, lw, g.lidL - 2 * lw + 2 * EPS, wallH));
+      solids.push(slabX(0, 0, fromLoops([loop]), lw, z0));
+      solids.push(slabX(0, g.lidL - lw, fromLoops([loop]), lw, z0));
+    } else {
+      // Notched walls run along Y (left/right); closed ends are front/back.
+      solids.push(box(lw - EPS, 0, z0, g.lidW - 2 * lw + 2 * EPS, lw, wallH));
+      solids.push(box(lw - EPS, g.lidL - lw, z0, g.lidW - 2 * lw + 2 * EPS, lw, wallH));
+      solids.push(slabY(0, 0, fromLoops([loop]), lw, z0));
+      solids.push(slabY(g.lidW - lw, 0, fromLoops([loop]), lw, z0));
+    }
     return solids;
   }
 
